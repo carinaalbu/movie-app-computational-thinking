@@ -1,6 +1,7 @@
 from flask import Flask, request, jsonify
 from flask_sqlalchemy import SQLAlchemy
 from flask_cors import CORS
+from sqlalchemy import text
 import csv
 import os
 
@@ -18,6 +19,7 @@ class Movie(db.Model):
     year = db.Column(db.Integer, nullable=False)
     initial_rating = db.Column(db.Float, nullable=False)
     description = db.Column(db.Text, nullable=True)
+    trailer_url = db.Column(db.String(500), nullable=True)
     reviews = db.relationship('Review', backref='movie', lazy=True, cascade='all, delete-orphan')
 
 class Review(db.Model):
@@ -66,6 +68,7 @@ def get_movies():
             'year': movie.year,
             'initial_rating': movie.initial_rating,
             'description': movie.description,
+            'trailer_url': movie.trailer_url,
             'reviews': [
                 {
                     'id': review.id,
@@ -144,7 +147,8 @@ def create_movie():
         genre=data['genre'].strip(),
         year=year,
         initial_rating=initial_rating,
-        description=data['description'].strip()
+        description=data['description'].strip(),
+        trailer_url=data.get('trailer_url', '').strip() or None
     )
     
     db.session.add(movie)
@@ -159,7 +163,8 @@ def create_movie():
             'genre': movie.genre,
             'year': movie.year,
             'initial_rating': movie.initial_rating,
-            'description': movie.description
+            'description': movie.description,
+            'trailer_url': movie.trailer_url
         }
     }), 201
 
@@ -194,9 +199,82 @@ def create_review():
     
     return jsonify({'message': 'Review created successfully', 'id': review.id}), 201
 
+@app.route('/api/movies/<int:movie_id>', methods=['PUT'])
+def update_movie_trailer(movie_id):
+    """PUT /api/movies/<id> - Update movie trailer URL"""
+    movie = Movie.query.get(movie_id)
+    if not movie:
+        return jsonify({'error': 'Movie not found'}), 404
+    
+    data = request.get_json()
+    trailer_url = data.get('trailer_url', '').strip() or None
+    
+    # Validate URL format (basic validation)
+    if trailer_url and not (trailer_url.startswith('http://') or trailer_url.startswith('https://')):
+        return jsonify({'error': 'Invalid URL format. URL must start with http:// or https://'}), 400
+    
+    movie.trailer_url = trailer_url
+    db.session.commit()
+    
+    return jsonify({
+        'message': 'Trailer URL updated successfully',
+        'movie': {
+            'id': movie.id,
+            'title': movie.title,
+            'trailer_url': movie.trailer_url
+        }
+    }), 200
+
+@app.route('/api/movies/<int:movie_id>', methods=['DELETE'])
+def delete_movie(movie_id):
+    """DELETE /api/movies/<id> - Delete a movie"""
+    movie = Movie.query.get(movie_id)
+    if not movie:
+        return jsonify({'error': 'Movie not found'}), 404
+    
+    db.session.delete(movie)
+    db.session.commit()
+    
+    return jsonify({'message': 'Movie deleted successfully'}), 200
+
+def migrate_database():
+    """Add trailer_url column to existing database if it doesn't exist"""
+    try:
+        # Check if trailer_url column exists by trying to query it
+        result = db.session.execute(text("PRAGMA table_info(movie)"))
+        # Handle both SQLAlchemy 1.x and 2.x result formats
+        try:
+            columns = [row[1] for row in result]
+        except (TypeError, IndexError):
+            # Try alternative format for SQLAlchemy 2.x
+            columns = [row['name'] if isinstance(row, dict) else row[1] for row in result.fetchall()]
+        
+        if 'trailer_url' not in columns:
+            print("Adding trailer_url column to movie table...")
+            db.session.execute(text('ALTER TABLE movie ADD COLUMN trailer_url VARCHAR(500)'))
+            db.session.commit()
+            print("Migration completed successfully!")
+        else:
+            print("trailer_url column already exists.")
+    except Exception as e:
+        print(f"Migration check: {e}")
+        # If PRAGMA doesn't work, try direct ALTER TABLE with error handling
+        try:
+            db.session.execute(text('ALTER TABLE movie ADD COLUMN trailer_url VARCHAR(500)'))
+            db.session.commit()
+            print("Migration completed successfully!")
+        except Exception as e2:
+            # Column might already exist, which is fine
+            error_str = str(e2).lower()
+            if 'duplicate column' not in error_str and 'already exists' not in error_str:
+                print(f"Migration warning: {e2}")
+            else:
+                print("trailer_url column already exists (detected via error handling).")
+
 if __name__ == '__main__':
     with app.app_context():
         db.create_all()
+        migrate_database()
         seed_database()
     app.run(debug=True, port=5000)
 

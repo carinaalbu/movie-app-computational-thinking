@@ -171,7 +171,11 @@
 }
 
 .review-button,
-.view-reviews-button {
+.view-reviews-button,
+.watch-trailer-button,
+.add-trailer-button,
+.edit-trailer-button,
+.delete-movie-button {
   padding: 10px 20px;
   background: #667eea;
   color: white;
@@ -195,6 +199,39 @@
 
 .view-reviews-button:hover {
   background: #38a169;
+}
+
+.watch-trailer-button {
+  background: #e53e3e;
+}
+
+.watch-trailer-button:hover {
+  background: #c53030;
+}
+
+.add-trailer-button {
+  background: #ed8936;
+}
+
+.add-trailer-button:hover {
+  background: #dd6b20;
+}
+
+.edit-trailer-button {
+  background: #805ad5;
+}
+
+.edit-trailer-button:hover {
+  background: #6b46c1;
+}
+
+.delete-movie-button {
+  background: #e53e3e;
+  margin-top: 5px;
+}
+
+.delete-movie-button:hover {
+  background: #c53030;
 }
 
 .no-movies {

@@ -5,6 +5,7 @@ import ReviewsDisplay from "./components/ReviewsDisplay";
 import AddMovieModal from "./components/AddMovieModal";
 import MovieCard from "./components/MovieCard";
 import ControlsSection from "./components/ControlsSection";
+import TrailerModal from "./components/TrailerModal";
 
 const API_BASE_URL = "http://localhost:5000/api";
 
@@ -16,6 +17,7 @@ function App() {
   const [sortOrder, setSortOrder] = useState("desc"); // "asc" or "desc"
   const [selectedMovie, setSelectedMovie] = useState(null);
   const [movieForReviews, setMovieForReviews] = useState(null);
+  const [movieForTrailer, setMovieForTrailer] = useState(null);
   const [showAddMovie, setShowAddMovie] = useState(false);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -90,6 +92,48 @@ function App() {
     fetchMovies();
   };
 
+  // Handle opening trailer modal
+  const handleTrailerClick = (movie) => {
+    setMovieForTrailer(movie);
+  };
+
+  // Handle closing trailer modal
+  const handleCloseTrailer = () => {
+    setMovieForTrailer(null);
+  };
+
+  // Handle trailer updated (refresh movies)
+  const handleTrailerUpdated = () => {
+    fetchMovies();
+  };
+
+  // Handle movie deletion
+  const handleDeleteMovie = async (movieId) => {
+    if (
+      window.confirm(
+        "Are you sure you want to delete this movie? This action cannot be undone."
+      )
+    ) {
+      try {
+        const response = await fetch(`${API_BASE_URL}/movies/${movieId}`, {
+          method: "DELETE",
+        });
+
+        if (response.ok) {
+          fetchMovies(); // Refresh the movie list
+        } else {
+          const errorData = await response.json();
+          alert(
+            `Failed to delete movie: ${errorData.error || "Unknown error"}`
+          );
+        }
+      } catch (error) {
+        console.error("Error deleting movie:", error);
+        alert("Failed to delete movie. Please try again.");
+      }
+    }
+  };
+
   return (
     <div className="app">
       <header className="app-header">
@@ -129,6 +173,8 @@ function App() {
               movie={movie}
               onLeaveReview={handleLeaveReview}
               onViewReviews={handleViewReviews}
+              onTrailerClick={handleTrailerClick}
+              onDeleteMovie={handleDeleteMovie}
             />
           ))
         )}
@@ -150,6 +196,14 @@ function App() {
         <AddMovieModal
           onClose={() => setShowAddMovie(false)}
           onMovieAdded={handleMovieAdded}
+        />
+      )}
+
+      {movieForTrailer && (
+        <TrailerModal
+          movie={movieForTrailer}
+          onClose={handleCloseTrailer}
+          onTrailerUpdated={handleTrailerUpdated}
         />
       )}
     </div>
